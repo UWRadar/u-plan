@@ -104,3 +104,22 @@
   padding: 8px;
   overflow-wrap: anywhere;
 }
+
+/* 华大课友 stats: panel header chips, table column values and popover sections. */
+.club-stats { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; }
+.club-chip { display: inline-flex; align-items: baseline; gap: 6px; padding: 3px 10px; border: 1px solid #e2d8ef; border-radius: 999px; background: #fff; color: #647084; font-size: 11px; font-weight: 400; }
+.club-chip strong { color: #172033; font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.club-chip strong.tone { padding: 0 5px; border-radius: 4px; }
+.club-chip.sample { background: #fff7df; border-color: #efe0b5; color: #7a5e12; }
+.rating-value.club { background: #efe7fb; color: #3d2470; white-space: nowrap; }
+.rating-value.club small { margin-left: 2px; font-size: 9px; font-weight: 400; color: #647084; }
+.rmp-status { grid-column: span 3; justify-self: start; align-self: center; padding: 2px 9px; border: 1px solid #d9cced; border-radius: 999px; background: #f4effb; color: #4b2e83; font-size: 12px; font-weight: 750; white-space: nowrap; }
+.rating-strip .rmp-status { align-self: center; }
+.popup .section { margin-top: 14px; padding-top: 12px; border-top: 1px solid #eee8f4; }
+.popup .section > .eyebrow { margin-bottom: 4px; }
+.club-tiles { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.text-link { display: inline-block; margin-top: 4px; font-size: 12px; font-weight: 600; }
+.text-button { display: block; margin: 0 0 4px; padding: 0; border: 0; background: none; color: #4b2e83; font-size: 12px; text-decoration: underline; }
+.frame-fallback { margin: 0; padding: 8px 22px; border-top: 1px solid #eee8f4; color: #7b7186; font-size: 11px; }
+.frame-fallback .text-link { margin: 0 0 0 4px; font-size: 11px; }
+.prof-search { display: block; margin-top: 6px; }

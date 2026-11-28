@@ -32,6 +32,8 @@ export type RatingResult = {
   status: "matched" | "ambiguous" | "not-found" | "disabled" | "unavailable";
   source: "demo" | "rmp";
   candidates: Professor[];
+  /** Set when the request budget ran out. Such results are never cached and can be retried. */
+  limited?: boolean;
 };
 
 export function normalizeName(raw: string): string {
@@ -42,14 +44,39 @@ export function normalizeName(raw: string): string {
     .replace(/[^\p{L}\p{N}\s'-]/gu, "").replace(/\s+/g, " ").trim();
 }
 
+const COURSE = /^([A-Za-z&][A-Za-z&\s]{0,15}?)\s*(\d{3}[A-Za-z]?)(?:\b|\s|$)/;
+
 export function courseCode(raw: string): string | null {
-  const match = raw.trim().match(/^([A-Za-z&][A-Za-z&\s]{0,15}?)\s*(\d{3}[A-Za-z]?)(?:\b|\s|$)/);
+  const match = raw.trim().match(COURSE);
   return match ? `${match[1].replace(/\s/g, "").toUpperCase()}${match[2].toUpperCase()}` : null;
 }
 
-function nameMatch(raw: string, p: Professor): "exact" | "possible" | null {
+export function validCourseCode(value: unknown): value is string {
+  return typeof value === "string" && /^[A-Z&]{1,16}\d{3}[A-Z]?$/.test(value);
+}
+
+// Seattle curricula that also start with "B " (UW Seattle course catalog, checked November 2026).
+// Bothell's spaced prefixes (B BIO, B BUS, B CUSP, ...) do not overlap with these.
+const SEATTLE_B_PREFIXES = new Set(["B A", "B CMU", "B E", "B ECON", "B H", "B STR"]);
+
+/**
+ * Infers Bothell or Tacoma from a spaced campus prefix such as "B BIO 180" or "T INST 101".
+ * Returns null when the prefix does not identify a campus (unspaced prefixes such as CSS or
+ * TCSS are ambiguous), so the caller falls back to the saved campus.
+ */
+export function campusFromCourse(raw: string): Campus | null {
+  const match = raw.trim().match(COURSE);
+  if (!match) return null;
+  const subject = match[1].trim().toUpperCase().replace(/\s+/g, " ");
+  if (/^B [A-Z&]/.test(subject) && !SEATTLE_B_PREFIXES.has(subject)) return "bothell";
+  if (/^T [A-Z&]/.test(subject)) return "tacoma";
+  return null;
+}
+
+/** Compares two display names; "possible" means an initial matched a full first name. */
+export function namesMatch(raw: string, other: string): "exact" | "possible" | null {
   const tokens = normalizeName(raw).split(" ");
-  const candidate = normalizeName(`${p.firstName} ${p.lastName}`).split(" ");
+  const candidate = normalizeName(other).split(" ");
   if (tokens.length < 2 || candidate.length < 2) return null;
   if (tokens.join(" ") === candidate.join(" ")) return "exact";
   if (tokens.at(-1) !== candidate.at(-1)) return null;
@@ -60,6 +87,10 @@ function nameMatch(raw: string, p: Professor): "exact" | "possible" | null {
     if (middle.every((t, i) => compatible(t, otherMiddle[i])) && otherMiddle.every((t, i) => compatible(t, middle[i]))) return "exact";
   }
   return tokens[0].length === 1 && candidate[0].startsWith(tokens[0]) ? "possible" : null;
+}
+
+function nameMatch(raw: string, p: Professor) {
+  return namesMatch(raw, `${p.firstName} ${p.lastName}`);
 }
 
 export function matchProfessor(name: string, campus: Campus, all: Professor[], source: "demo" | "rmp"): RatingResult {
@@ -83,7 +114,7 @@ export function validLookup(value: unknown): value is { name: string; campus: Ca
   const v = value as { name?: unknown; campus?: unknown; course?: unknown };
   return typeof v.name === "string" && v.name.trim().length >= 3 && v.name.length <= 100 &&
     !/[\u0000-\u001f]/.test(v.name) && typeof v.campus === "string" && Object.hasOwn(CAMPUSES, v.campus) &&
-    (v.course === undefined || (typeof v.course === "string" && /^[A-Z&]{1,16}\d{3}[A-Z]?$/.test(v.course)));
+    (v.course === undefined || validCourseCode(v.course));
 }
 
 export function cacheKey(name: string, campus: Campus, course?: string): string {
