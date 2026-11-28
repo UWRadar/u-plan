@@ -15,7 +15,7 @@ const labels: Record<string, readonly [string, string]> = {
   live: ["启用 RMP 实时查询", "Enable live RMP lookups"],
   liveHelp: ["启用后，插件会向 Rate My Professors 发送教授姓名和 UW 校区来查询评分。结果缓存在本机。", "When enabled, the extension sends the professor's name and UW campus to Rate My Professors. Results are cached locally."],
   fallback: ["这是可选的实验性接入。RMP 不可用时仍可通过按钮打开原站，评分以原站为准。", "This integration is optional and experimental. If a lookup fails, you can still open RMP to see ratings at the source."],
-  clear: ["清除本机评分缓存", "Clear cached ratings"],
+  clear: ["清除本机评分与课友统计缓存", "Clear cached ratings and club stats"],
 };
 let language: Language = "zh";
 let statusCopy: readonly [string, string] = ["", ""];
@@ -52,8 +52,8 @@ chrome.storage.onChanged.addListener((changes, area) => {
 campus.addEventListener("change", () => { void chrome.storage.local.set({ preferredCampus: campus.value }); });
 document.querySelector<HTMLButtonElement>("#clear-cache")!.addEventListener("click", async () => {
   const values = await chrome.storage.local.get(null);
-  await chrome.storage.local.remove(Object.keys(values).filter(key => key.startsWith("rmp:v1:")));
-  showStatus("本机教授评分缓存已清除。刷新 MyPlan 后会重新查询。", "Cached ratings cleared. Refresh MyPlan to look them up again.");
+  await chrome.storage.local.remove(Object.keys(values).filter(key => key.startsWith("rmp:v1:") || key.startsWith("stats:v1:")));
+  showStatus("本机评分与课友统计缓存已清除。刷新 MyPlan 后会重新查询。", "Cached ratings and club stats cleared. Refresh MyPlan to load them again.");
 });
 toggle.addEventListener("change", async () => {
   if (toggle.checked) {

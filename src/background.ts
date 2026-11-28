@@ -1,19 +1,16 @@
-import { createRatingProvider, type CacheEntry, type RatingCache } from "./provider";
-import { validLookup } from "./model";
+import { createRatingProvider } from "./provider";
+import { validLookup, type RatingResult } from "./model";
+import { createStatsProvider, validStatsRequest, type StatsResult } from "./stats";
+import { createStorageCache, type StorageArea } from "./storage-cache";
 
-const cache: RatingCache = {
-  async get(key) { const values = await chrome.storage.local.get<Record<string, CacheEntry>>(key); return values[key]; },
-  async set(key, entry) {
-    const values = await chrome.storage.local.get<Record<string, CacheEntry>>(null);
-    const cached = Object.entries(values).filter(([name]) => name.startsWith("rmp:v1:"));
-    const expired = cached.filter(([, value]) => value.expiresAt <= Date.now()).map(([name]) => name);
-    const oldest = cached.filter(([name]) => !expired.includes(name)).sort((a, b) => a[1].expiresAt - b[1].expiresAt);
-    const remove = [...expired, ...oldest.slice(0, Math.max(0, oldest.length - 499)).map(([name]) => name)];
-    if (remove.length) await chrome.storage.local.remove(remove);
-    await chrome.storage.local.set({ [key]: entry });
-  },
+const area: StorageArea = {
+  get: keys => chrome.storage.local.get(keys),
+  set: items => chrome.storage.local.set(items),
+  remove: keys => chrome.storage.local.remove(keys),
 };
-const lookup = createRatingProvider(cache);
+const lookup = createRatingProvider(createStorageCache<RatingResult>(area, "rmp:v1:", 500));
+// Club stats need no host permission: the public endpoint allows any origin and gets no cookies.
+const courseStats = createStatsProvider(createStorageCache<StatsResult>(area, "stats:v1:", 200));
 
 chrome.action.onClicked.addListener(() => { void chrome.runtime.openOptionsPage(); });
 
@@ -23,6 +20,10 @@ chrome.runtime.onMessage.addListener((message: unknown, sender, reply) => {
   if (url.origin !== "https://myplan.uw.edu" && url.protocol !== "chrome-extension:") return;
   const msg = message as { type?: unknown; name?: unknown; campus?: unknown } | null;
   if (msg?.type === "open-options") { void chrome.runtime.openOptionsPage(); return; }
+  if (msg?.type === "course-stats" && validStatsRequest(msg)) {
+    courseStats(msg.code).then(reply, () => reply({ status: "unavailable" }));
+    return true;
+  }
   if (msg?.type !== "lookup" || !validLookup(msg)) return;
   void (async () => {
     const settings = await chrome.storage.local.get("liveRatingsEnabled");
